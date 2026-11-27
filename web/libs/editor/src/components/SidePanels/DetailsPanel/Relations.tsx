@@ -180,6 +180,21 @@ const RelationMeta: FC<any> = observer(({ relation }) => {
         value={selectedValues}
         onChange={onChange}
         options={options}
+        // 关系很多时，把所有已选标签挤在一行会被截断/相互遮挡；
+        // 改为显示一个简洁的数量摘要，完整列表仍在展开的下拉里查看。
+        renderSelected={(selected, placeholder) => {
+          if (!selected?.length) {
+            return <span className="truncate w-full">{placeholder}</span>;
+          }
+          if (selected.length === 1) {
+            const only: any = selected[0];
+
+            return <span className="truncate w-full">{only?.label ?? only?.value ?? only}</span>;
+          }
+          const first: any = selected[0];
+
+          return <span className="truncate w-full">{first?.label ?? first?.value ?? first} 等 {selected.length} 项</span>;
+        }}
       />
     </div>
   );
