@@ -302,8 +302,11 @@ export class LabelStudio {
         manager.showAllSegmentation = true;
       });
       const firstTool = Object.values(manager.tools).find((t: any) => t.group === "segmentation");
+
       if (firstTool) {
-        (firstTool as any).setSelected(true);
+        // 用 selectTool 而不是 setSelected：先清空其它工具的选中态，避免多个工具同时选中
+        // 导致工具栏高亮与实际绘制使用的工具不一致
+        manager.selectTool(firstTool, true);
       }
     }
   }

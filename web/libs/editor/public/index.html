@@ -309,16 +309,18 @@
         // hideTools: ["move", "zoom", "rotate", "brightness", "contrast"] → 隐藏工具栏指定工具
         hideTools: ["move"],
         config: `<View>
-  <Labels name="label" toName="image" strokeWidth="3" choice="multiple">
-    <Label value="人脸" background="#1373fb" rounded meta="id:2113472310019198978,tagSetId:2113473291662495745,name:人脸,color:#1373fb,tool:RectangleTool"/>
+  <Labels name="label" toName="image" strokeWidth="3" >
+    <Label value="人脸" background="#1373fb" rounded meta="id:2113472310019198978,tagSetId:2113473291662495745,name:人脸,color:#1373fb,tool:"/>
     <Label value="鼻子" background="#ef172d" rounded meta="id:2113472612478849026,tagSetId:2113473291662495745,name:鼻子,color:#ef172d,tool:KeyPointTool"/>
-    <Label value="嘴巴" background="#10eff6" rounded meta="id:2113472924316962818,tagSetId:2113473291662495745,name:嘴巴,color:#10eff6,tool:KeyPointTool"/>
-    <Label value="耳朵" background="#f40ad8" rounded meta="id:2113473130978709505,tagSetId:2113473291662495745,name:耳朵,color:#f40ad8,tool:KeyPointTool"/>
+    <Label value="嘴巴" background="#10eff6" rounded meta="id:2113472924316962818,tagSetId:2113473291662495745,name:嘴巴,color:#10eff6,tool:EllipseTool"/>
+    <Label value="耳朵" background="#f40ad8" rounded meta="id:2113473130978709505,tagSetId:2113473291662495745,name:耳朵,color:#f40ad8,tool:PolygonTool"/>
     <Label value="头" background="#6e3232" rounded meta="id:2115722731852894209,tagSetId:2127604644530786305,name:头,color:#6e3232,tool:Rectangle3PointTool"/>
     <Label value="关键点" background="#d33d3d" rounded meta="id:2127604490159427586,tagSetId:2127604644530786305,name:关键点,color:#d33d3d,tool:KeyPointTool"/>
   </Labels>
   <KeyPoint name="kp-1" toName="image" strokeWidth="5" showToolbar="false"/>
   <Rectangle name="bbox" toName="image" strokeWidth="3" showToolbar="false"/>
+  <Ellipse name="ellipse" toName="image" strokeWidth="3" showToolbar="false"/>
+  <Polygon name="poly" toName="image" strokeWidth="3" showToolbar="false"/>
   <Image name="image" value="$image" zoom="true"/>
 </View>`,
         interfaces: [

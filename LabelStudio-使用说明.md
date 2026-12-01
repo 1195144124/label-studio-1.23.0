@@ -135,7 +135,7 @@ new LabelStudio("label-studio", {
 | `Label.hotkey` | 快捷键 |
 | `Label.meta` | 业务自定义元信息 |
 
-<span style="color:#e02020"><strong>（本仓库改造）</strong></span> `meta` 中可带 `tool:工具名`，点击该标签时自动切换到对应工具（`Label.jsx` 读取 meta，`Base.jsx` 按 meta 决定工具栏是否显示该工具）：
+<span style="color:#e02020"><strong>（本仓库改造）</strong></span> `meta` 中可带 `tool:工具名`，与下列工具一一对应（`Base.jsx` 会按 meta 决定工具栏是否显示该工具；工具切换逻辑现已改为「选中标签即选中第一个工具」，见下方说明）：
 
 | 工具名 | 对应标签 |
 | --- | --- |
@@ -146,7 +146,7 @@ new LabelStudio("label-studio", {
 | `KeyPointTool` | `<KeyPoint>` 关键点 |
 | `BrushTool` | `<BrushLabels>` 画笔 |
 
-> `tool:''`（空值）不会命中任何工具，会退回默认工具。
+> **<span style="color:#e02020">（本仓库改造）</span>工具切换与显示逻辑内置在 `Label.jsx`**：选中带 `meta.tool` 的标签时，工具栏**只显示并选中该工具**；选中未配置 `tool` 的标签时，**展示全部工具并选中第一个工具**。逻辑不依赖页面是否监听 `labelClick`。
 
 **<span style="color:#e02020">（本仓库改造）</span>树形（多级）标签**：给 `<Labels>` 加 `treeStyle="true"`，并把子级 `<Label>` 直接嵌套在父级 `<Label>` 里即可：
 
@@ -247,7 +247,7 @@ ls.on("entityCreate", (region) => {
 | --- | --- |
 | `ls.on(event, cb)` / `ls.off(event, cb)` | 事件监听 / 移除 |
 | `ls.singleTool(toolName)` | 只激活指定工具（同时关闭「显示全部工具」），返回是否找到。<span style="color:#e02020"><strong>（本仓库改造）</strong></span> |
-| `ls.allTool()` | 打开「显示全部工具」并选中第一个分割工具。<span style="color:#e02020"><strong>（本仓库改造）</strong></span> |
+| `ls.allTool()` | 打开「显示全部工具」，并默认选中第一个分割工具（每次调用都会重新选中）。<span style="color:#e02020"><strong>（本仓库改造）</strong></span> |
 | `ls.store` | AppStore 实例（可访问 `annotationStore` 等） |
 | `ls.events` | 事件分发器 |
 | `ls.root` / `ls.options` | 根元素 / 合并后的配置 |
@@ -300,9 +300,18 @@ var ls = new LabelStudio("label-studio", {
   },
 });
 
+// 工具显示/切换已内置：带 meta.tool 的标签只显示该工具，未配置的标签展示全部工具并选中第一个
 ls.on("labelClick", (label, selected) => {
+  console.log(label.value, label.meta);
+});
+```
+
+如需按标签固定工具，在 `labelClick` 里覆盖即可：
+
+```js
+ls.on("labelClick", (label) => {
   const tool = String(label.meta || "").match(/tool:(\w+)/)?.[1];
-  tool ? ls.singleTool(tool) : ls.allTool();
+  if (tool) ls.singleTool(tool);
 });
 ```
 

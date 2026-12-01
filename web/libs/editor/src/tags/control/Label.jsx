@@ -235,7 +235,7 @@ const Model = types
 
       if (sameObjectSelectedRegions.length > 0 && applicableRegions.length === 0) return;
 
-      // if we are going to select label, check for preferred tool
+      // 切换标签（选中）时统一处理工具选择
       if (!self.selected) {
         const manager = ToolsManager.getInstance({ name: self.parent.toname });
         const parentTools = self.parent?.tools || {};
@@ -251,28 +251,25 @@ const Model = types
           });
         }
 
+        // 标签指定了 tool:xxx → 只显示并选中该工具；未指定 → 展示全部工具并选中第一个
+        const toolFromMeta = String(self.meta || "").match(/tool:(\w+)/);
+        const preferredTool = toolFromMeta ? toolsLookup[toolFromMeta[1]] : null;
         const selectedTool = manager.findSelectedTool();
 
-        // check label meta for tool:xxx to switch to preferred tool
-        const toolFromMeta = String(self.meta || "").match(/tool:(\w+)/);
+        if (preferredTool) {
+          manager.showAllSegmentation = false;
 
-        if (toolFromMeta) {
-          const preferredToolName = toolFromMeta[1];
-          const preferredTool = toolsLookup[preferredToolName];
-
-          if (preferredTool && selectedTool !== preferredTool) {
+          if (selectedTool !== preferredTool) {
+            // selectTool 内部会先 unselectAll，保证同一时刻只有一个工具被选中
             manager.selectTool(preferredTool, true);
           }
-        } else if (!labels.selectedLabels.length) {
-          // first label being selected with no preferred tool, select first available
-          const alreadySelected = selectedTool && toolsLookup[selectedTool.toolName];
+        } else {
+          const firstTool = Object.values(toolsLookup)[0];
 
-          if (!alreadySelected) {
-            const tool = Object.values(toolsLookup)[0];
+          manager.showAllSegmentation = true;
 
-            if (tool && selectedTool !== tool) {
-              manager.selectTool(tool, true);
-            }
+          if (firstTool && selectedTool !== firstTool) {
+            manager.selectTool(firstTool, true);
           }
         }
       }

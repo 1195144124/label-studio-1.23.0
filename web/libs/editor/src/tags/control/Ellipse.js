@@ -40,6 +40,8 @@ const TagAttrs = types.model({
   strokecolor: types.optional(customTypes.color, "#f48a42"),
   fillopacity: types.maybeNull(customTypes.range()),
 
+  showtoolbar: types.optional(types.boolean, true),
+
   canrotate: types.optional(types.boolean, true),
 });
 
