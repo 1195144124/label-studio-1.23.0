@@ -308,7 +308,19 @@
         readOnlyFields: true, //xywh 角度只读
         // hideTools: ["move", "zoom", "rotate", "brightness", "contrast"] → 隐藏工具栏指定工具
         hideTools: ["move"],
-        config: "<View><RectangleLabels name=\"label\" toName=\"image\" readOnly=\"true\"><Label rounded value=\"人类\" background=\"#d91818\" meta=\"id:2098343923201581058,tagSetId:2099379445911777282,name:人类,color:#d91818\"/><Label rounded value=\"自行车\" background=\"#cb2c2c\" meta=\"id:2098344574681849857,tagSetId:2099379445911777282,name:自行车,color:#cb2c2c\"/><Label rounded value=\"公交车\" background=\"#18964f\" meta=\"id:2098344977091764226,tagSetId:2099379445911777282,name:公交车,color:#18964f\"/><Label rounded value=\"摩托车\" background=\"#EF6C00\" meta=\"id:2098345000000000001,tagSetId:2099379445911777282,name:摩托车,color:#EF6C00\"/><Label rounded value=\"汽车\" background=\"#2C3E50\" meta=\"id:2098345000000000002,tagSetId:2099379445911777282,name:汽车,color:#2C3E50\"/><Label rounded value=\"卡车\" background=\"#7B1FA2\" meta=\"id:2098345000000000003,tagSetId:2099379445911777282,name:卡车,color:#7B1FA2\"/><Label rounded value=\"火车\" background=\"#00838F\" meta=\"id:2098345000000000004,tagSetId:2099379445911777282,name:火车,color:#00838F\"/><Label rounded value=\"飞机\" background=\"#C2185B\" meta=\"id:2098345000000000005,tagSetId:2099379445911777282,name:飞机,color:#C2185B\"/><Label rounded value=\"轮船\" background=\"#1E88E5\" meta=\"id:2098345000000000006,tagSetId:2099379445911777282,name:轮船,color:#1E88E5\"/><Label rounded value=\"行人\" background=\"#F4D03F\" meta=\"id:2098345000000000007,tagSetId:2099379445911777282,name:行人,color:#F4D03F\"/><Label rounded value=\"动物\" background=\"#8E44AD\" meta=\"id:2098345000000000008,tagSetId:2099379445911777282,name:动物,color:#8E44AD\"/><Label rounded value=\"植物\" background=\"#27AE60\" meta=\"id:2098345000000000009,tagSetId:2099379445911777282,name:植物,color:#27AE60\"/><Label rounded value=\"建筑\" background=\"#5D4037\" meta=\"id:2098345000000000010,tagSetId:2099379445911777282,name:建筑,color:#5D4037\"/></RectangleLabels><Image name=\"image\" value=\"$image\" zoom=\"true\" /></View>",
+        config: `<View>
+  <Labels name="label" toName="image" strokeWidth="3" choice="multiple">
+    <Label value="人脸" background="#1373fb" rounded meta="id:2113472310019198978,tagSetId:2113473291662495745,name:人脸,color:#1373fb,tool:RectangleTool"/>
+    <Label value="鼻子" background="#ef172d" rounded meta="id:2113472612478849026,tagSetId:2113473291662495745,name:鼻子,color:#ef172d,tool:KeyPointTool"/>
+    <Label value="嘴巴" background="#10eff6" rounded meta="id:2113472924316962818,tagSetId:2113473291662495745,name:嘴巴,color:#10eff6,tool:KeyPointTool"/>
+    <Label value="耳朵" background="#f40ad8" rounded meta="id:2113473130978709505,tagSetId:2113473291662495745,name:耳朵,color:#f40ad8,tool:KeyPointTool"/>
+    <Label value="头" background="#6e3232" rounded meta="id:2115722731852894209,tagSetId:2127604644530786305,name:头,color:#6e3232,tool:Rectangle3PointTool"/>
+    <Label value="关键点" background="#d33d3d" rounded meta="id:2127604490159427586,tagSetId:2127604644530786305,name:关键点,color:#d33d3d,tool:KeyPointTool"/>
+  </Labels>
+  <KeyPoint name="kp-1" toName="image" strokeWidth="5" showToolbar="false"/>
+  <Rectangle name="bbox" toName="image" strokeWidth="3" showToolbar="false"/>
+  <Image name="image" value="$image" zoom="true"/>
+</View>`,
         interfaces: [
           'panel',
           'update',

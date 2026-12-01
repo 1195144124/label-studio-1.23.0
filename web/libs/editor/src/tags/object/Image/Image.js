@@ -1175,11 +1175,15 @@ const Model = types
     },
 
     checkLabels() {
-      // there should be at least one available label or none of them should be selected
-      const labelStates = self.activeStates() || [];
+      // at least one label must be selected to start drawing
       const selectedStates = self.getAvailableStates();
 
-      return selectedStates.length !== 0 || labelStates.length === 0;
+      if (selectedStates.length !== 0) return true;
+
+      // allow drawing without labels only when the image has no label controls at all
+      const labelControls = (self.states() || []).filter((s) => s.type?.endsWith?.("labels"));
+
+      return labelControls.length === 0;
     },
 
     addShape(shape) {
