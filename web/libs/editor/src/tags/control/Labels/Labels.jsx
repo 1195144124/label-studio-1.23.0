@@ -7,6 +7,7 @@ import { guidGenerator } from "../../../core/Helpers";
 import Registry from "../../../core/Registry";
 import Tree from "../../../core/Tree";
 import Types from "../../../core/Types";
+import ToolsManager from "../../../tools/Manager";
 import { AnnotationMixin } from "../../../mixins/AnnotationMixin";
 import DynamicChildrenMixin from "../../../mixins/DynamicChildrenMixin";
 import LabelMixin from "../../../mixins/LabelMixin";
@@ -114,6 +115,13 @@ const Model = LabelMixin.views((self) => ({
   },
 })).actions((self) => ({
   afterCreate() {
+    // 初始状态没有任何标签被选中，工具栏不展示标注工具
+    if (self.toname) {
+      const manager = ToolsManager.getInstance({ name: self.toname });
+
+      if (manager) manager.labelSelected = false;
+    }
+
     if (self.allowempty) {
       let empty = self.findLabel(null);
 

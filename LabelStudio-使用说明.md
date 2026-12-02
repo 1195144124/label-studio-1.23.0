@@ -109,9 +109,9 @@ new LabelStudio("label-studio", {
 <View>
   <Labels name="label" toName="image" strokeWidth="3">
     <Label value="人脸" background="#1373fb" rounded
-           meta="id:2113472310019198978,tagSetId:2113473291662495745,name:人脸,color:#1373fb,tool:RectangleTool"/>
+           meta="id:2113472310019198978,tagSetId:2113473291662495745,name:人脸,color:#1373fb"/>
     <Label value="鼻子" background="#ef172d" rounded
-           meta="id:2113472612478849026,tagSetId:2113473291662495745,name:鼻子,color:#ef172d,tool:KeyPointTool"/>
+           meta="id:2113472612478849026,tagSetId:2113473291662495745,name:鼻子,color:#ef172d"/>
   </Labels>
   <KeyPoint name="kp-1" toName="image" strokeWidth="5" showToolbar="false"/>
   <Rectangle name="bbox" toName="image" strokeWidth="3" showToolbar="false"/>
@@ -135,7 +135,7 @@ new LabelStudio("label-studio", {
 | `Label.hotkey` | 快捷键 |
 | `Label.meta` | 业务自定义元信息 |
 
-<span style="color:#e02020"><strong>（本仓库改造）</strong></span> `meta` 中可带 `tool:工具名`，与下列工具一一对应（`Base.jsx` 会按 meta 决定工具栏是否显示该工具；工具切换逻辑现已改为「选中标签即选中第一个工具」，见下方说明）：
+<span style="color:#e02020"><strong>（本仓库改造）</strong></span> 标签与工具的对应关系**不再写在 `meta` 里**，改由数据层维护。可用的工具名：
 
 | 工具名 | 对应标签 |
 | --- | --- |
@@ -146,7 +146,23 @@ new LabelStudio("label-studio", {
 | `KeyPointTool` | `<KeyPoint>` 关键点 |
 | `BrushTool` | `<BrushLabels>` 画笔 |
 
-> **<span style="color:#e02020">（本仓库改造）</span>工具切换与显示逻辑内置在 `Label.jsx`**：选中带 `meta.tool` 的标签时，工具栏**只显示并选中该工具**；选中未配置 `tool` 的标签时，**展示全部工具并选中第一个工具**。逻辑不依赖页面是否监听 `labelClick`。
+> **<span style="color:#e02020">（本仓库改造）</span>默认行为内置在 `Label.jsx`**：点击标签（选中）时自动选中第一个分割工具、不展示全部工具；页面可在 `labelClick` 里异步请求后用 `ls.singleTool(工具名)` 覆盖成该标签对应的工具，返回空则保持第一个工具。
+>
+> 对应改动：`Base.jsx` 的工具显隐不再读标签 `meta`，改为「已选中的工具显示 + `showAllSegmentation` 时全部显示」；`Manager.addTool()` 在没有任何选中工具时默认选中第一个分割工具（所有控件 `showToolbar="false"` 时也能有默认工具）；`Label.jsx` 在标签被选中时选中第一个分割工具；`selectTool()` 保证同一时刻只有一个工具被选中。
+>
+> ```js
+> let seq = 0;
+>
+> ls.on("labelClick", async (label, selected) => {
+>   if (!selected) return;                       // 只在选中标签时处理
+>   const current = ++seq;
+>   const id = String(label.meta || "").match(/id:(\d+)/)?.[1];
+>   const tool = await fetch(`/api/label-tool?id=${id}`).then((r) => r.json()).then((d) => d.tool);
+>
+>   if (current !== seq) return;                 // 期间切了别的标签，丢弃过期结果
+>   if (tool) ls.singleTool(tool);               // 接口返回工具则覆盖默认的第一个工具
+> });
+> ```
 
 **<span style="color:#e02020">（本仓库改造）</span>树形（多级）标签**：给 `<Labels>` 加 `treeStyle="true"`，并把子级 `<Label>` 直接嵌套在父级 `<Label>` 里即可：
 
@@ -181,13 +197,19 @@ new LabelStudio("label-studio", {
 | `<BrushLabels>` | — | 画笔/掩码 |
 | `<Image>` | `value`（如 `$image`）、`zoom` | 图片对象 |
 
-- `showToolbar="false"`：不在工具栏展示该工具图标，只能通过点击标签激活（配合 `meta.tool`）。<span style="color:#e02020"><strong>（本仓库改造）</strong></span>
+- `showToolbar="false"`：不在工具栏展示该工具图标，只能通过点击标签激活（工具归属由数据层决定）。<span style="color:#e02020"><strong>（本仓库改造）</strong></span>
 - 关闭 `showToolbar` 后仍可用 `ls.singleTool("KeyPointTool")` 以代码方式激活。<span style="color:#e02020">（本仓库改造）</span>
 - 区域被锁定（`isReadOnly()`）时，画笔/橡皮擦工具自动隐藏且不允许继续绘制。<span style="color:#e02020"><strong>（本仓库改造）</strong></span>
 
 ### 3.3 行为约束<span style="color:#e02020">（本仓库改造）</span>
 
 未选中任何标签时**不能**开始标注：`Image.checkLabels()` 现在要求至少选中一个标签才允许画区域；只有当图片对象上完全没有带标签的控件（如只有 `<Rectangle>` 没有 `<Labels>`）时才放行。
+
+工具栏显隐规则：
+
+- 初始加载或全部取消选中标签 → **一个标注工具都不展示**（`Manager.labelSelected = false`，`Base.jsx` 对该对象的工具直接返回 null）
+- 选中/切换标签 → 由 `labelClick` 里异步获取结果后切换：命中工具走 `singleTool()`，返回空走 `allTool()`（展示全部并选中第一个）；内核不再在点击瞬间抢选第一个工具，避免「先显示一个工具、再跳到目标工具」的闪变
+- `ls.allTool()` → 展示全部工具并选中第一个；`ls.singleTool(工具名)` → 只展示并选中该工具
 
 ---
 
@@ -264,7 +286,7 @@ ls.on("labelStudioLoad", (LS) => {
   LS.annotationStore.selectAnnotation(c.id);
 });
 
-// 代码切换工具（等价于点击带 meta.tool 的标签）
+// 代码切换工具（等价于点击标签后数据层返回的结果）
 ls.singleTool("KeyPointTool");
 ls.allTool();
 ```
@@ -282,8 +304,8 @@ var ls = new LabelStudio("label-studio", {
   disableRelations: true,
   config: `<View>
     <Labels name="label" toName="image" strokeWidth="3">
-      <Label value="人脸" background="#1373fb" rounded meta="id:1,tagSetId:2,name:人脸,color:#1373fb,tool:RectangleTool"/>
-      <Label value="鼻子" background="#ef172d" rounded meta="id:3,tagSetId:2,name:鼻子,color:#ef172d,tool:KeyPointTool"/>
+      <Label value="人脸" background="#1373fb" rounded meta="id:1,tagSetId:2,name:人脸,color:#1373fb"/>
+      <Label value="鼻子" background="#ef172d" rounded meta="id:3,tagSetId:2,name:鼻子,color:#ef172d"/>
     </Labels>
     <KeyPoint name="kp-1" toName="image" strokeWidth="5" showToolbar="false"/>
     <Rectangle name="bbox" toName="image" strokeWidth="3" showToolbar="false"/>
@@ -300,17 +322,17 @@ var ls = new LabelStudio("label-studio", {
   },
 });
 
-// 工具显示/切换已内置：带 meta.tool 的标签只显示该工具，未配置的标签展示全部工具并选中第一个
-ls.on("labelClick", (label, selected) => {
-  console.log(label.value, label.meta);
-});
-```
+// 点击标签时异步获取该标签对应的工具，再切换工具
+let seq = 0;
 
-如需按标签固定工具，在 `labelClick` 里覆盖即可：
+ls.on("labelClick", async (label, selected) => {
+  if (!selected) return;
 
-```js
-ls.on("labelClick", (label) => {
-  const tool = String(label.meta || "").match(/tool:(\w+)/)?.[1];
+  const current = ++seq;
+  const id = String(label.meta || "").match(/id:(\d+)/)?.[1];
+  const tool = await fetchLabelToolFromServer(id); // 返回工具名或 null
+
+  if (current !== seq) return;
   if (tool) ls.singleTool(tool);
 });
 ```
@@ -322,5 +344,5 @@ ls.on("labelClick", (label) => {
 3. 同一页面多次初始化时建议先 `LabelStudio.destroyAll()`，避免事件与工具管理器残留。
 4. `localStorage.removeItem("panelState")` 用于清掉侧栏布局缓存，改动面板布局后若界面错乱可加上。
 5. 标签 `meta` 是字符串键值对（逗号分隔），本项目的解析约定为 `key:value`，值里不要包含逗号与冒号。
-6. 示例页 `web/libs/editor/public/index.html` 组合了上述本仓库改造：`readOnlyFields` + `hideTools` + `disableRelations` + `meta.tool` + `labelClick` 调 `singleTool/allTool`，可直接对照参考。
+6. 示例页 `web/libs/editor/public/index.html` 组合了上述本仓库改造：`readOnlyFields` + `hideTools` + `disableRelations` + `labelClick` 中异步取工具后调 `singleTool()`（默认第一个工具由内核 `Label.jsx` 负责），可直接对照参考。
 7. 同一对象字面量里不要重复写 `hideTools`（index.html 中曾出现两处），后者会覆盖前者。

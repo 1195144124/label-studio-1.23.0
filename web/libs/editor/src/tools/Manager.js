@@ -53,6 +53,8 @@ class ToolsManager {
 
     extendObservable(this, {
       showAllSegmentation: false,
+      // 对象上是否存在被选中的标签；为 false 时工具栏不展示任何标注工具
+      labelSelected: true,
     });
   }
 
@@ -110,8 +112,12 @@ class ToolsManager {
       }
     }
 
-    if (this._default_tool && !this.hasSelected) {
-      this.selectTool(this._default_tool, true, true);
+    if (!this.hasSelected) {
+      // 没有默认工具时（例如所有控件都设置了 showToolbar="false"），默认选中第一个分割工具
+      const fallbackTool =
+        this._default_tool || Object.values(this.tools).find((t) => t.group === "segmentation");
+
+      if (fallbackTool) this.selectTool(fallbackTool, true, true);
     }
   }
 

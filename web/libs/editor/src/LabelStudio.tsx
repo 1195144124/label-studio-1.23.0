@@ -301,7 +301,10 @@ export class LabelStudio {
       runInAction(() => {
         manager.showAllSegmentation = true;
       });
-      const firstTool = Object.values(manager.tools).find((t: any) => t.group === "segmentation");
+      // 与工具栏一致：只考虑非动态工具，否则可能选中一个不渲染的隐藏工具，看起来像"没选中"
+      const firstTool = Object.values(manager.tools).find(
+        (t: any) => t.group === "segmentation" && !t.dynamic,
+      );
 
       if (firstTool) {
         // 用 selectTool 而不是 setSelected：先清空其它工具的选中态，避免多个工具同时选中

@@ -89,7 +89,6 @@
   <script>
     domReady(function () {
       if (window.DISABLE_DEFAULT_LSF_INIT) {
-        console.log("Default initialization prevented");
         return false;
       }
 
@@ -300,9 +299,8 @@
       };
       // choice="multiple" 多选
       // showToolbar="false" → 隐藏工具栏中的工具图标，工具通过点击标签激活
-      // meta="tool:RectangleTool" → 点击此标签自动激活两点矩形工具
-      // meta="tool:KeyPointTool" → 点击此标签自动激活关键点工具
-      // 可用工具名: RectangleTool, Rectangle3PointTool, PolygonTool, KeyPointTool
+      // 标签与工具的对应关系不再写在 meta 里，统一由数据层维护（见下方 LABEL_TOOL_MAP 与 setLabelToolResolver）
+      // 可用工具名: RectangleTool, Rectangle3PointTool, PolygonTool, EllipseTool, KeyPointTool
       localStorage.removeItem('panelState');
       var ls = new LabelStudio("label-studio", {
         readOnlyFields: true, //xywh 角度只读
@@ -310,12 +308,12 @@
         hideTools: ["move"],
         config: `<View>
   <Labels name="label" toName="image" strokeWidth="3" >
-    <Label value="人脸" background="#1373fb" rounded meta="id:2113472310019198978,tagSetId:2113473291662495745,name:人脸,color:#1373fb,tool:"/>
-    <Label value="鼻子" background="#ef172d" rounded meta="id:2113472612478849026,tagSetId:2113473291662495745,name:鼻子,color:#ef172d,tool:KeyPointTool"/>
-    <Label value="嘴巴" background="#10eff6" rounded meta="id:2113472924316962818,tagSetId:2113473291662495745,name:嘴巴,color:#10eff6,tool:EllipseTool"/>
-    <Label value="耳朵" background="#f40ad8" rounded meta="id:2113473130978709505,tagSetId:2113473291662495745,name:耳朵,color:#f40ad8,tool:PolygonTool"/>
-    <Label value="头" background="#6e3232" rounded meta="id:2115722731852894209,tagSetId:2127604644530786305,name:头,color:#6e3232,tool:Rectangle3PointTool"/>
-    <Label value="关键点" background="#d33d3d" rounded meta="id:2127604490159427586,tagSetId:2127604644530786305,name:关键点,color:#d33d3d,tool:KeyPointTool"/>
+    <Label value="人脸" background="#1373fb" rounded meta="id:2113472310019198978,tagSetId:2113473291662495745,name:人脸,color:#1373fb"/>
+    <Label value="鼻子" background="#ef172d" rounded meta="id:2113472612478849026,tagSetId:2113473291662495745,name:鼻子,color:#ef172d"/>
+    <Label value="嘴巴" background="#10eff6" rounded meta="id:2113472924316962818,tagSetId:2113473291662495745,name:嘴巴,color:#10eff6"/>
+    <Label value="耳朵" background="#f40ad8" rounded meta="id:2113473130978709505,tagSetId:2113473291662495745,name:耳朵,color:#f40ad8"/>
+    <Label value="头" background="#6e3232" rounded meta="id:2115722731852894209,tagSetId:2127604644530786305,name:头,color:#6e3232"/>
+    <Label value="关键点" background="#d33d3d" rounded meta="id:2127604490159427586,tagSetId:2127604644530786305,name:关键点,color:#d33d3d"/>
   </Labels>
   <KeyPoint name="kp-1" toName="image" strokeWidth="5" showToolbar="false"/>
   <Rectangle name="bbox" toName="image" strokeWidth="3" showToolbar="false"/>
@@ -346,126 +344,50 @@
           LS.annotationStore.selectAnnotation(c.id);
         },
         onSubmitAnnotation: (ls, annotation) => {
-          console.log(
-            annotation.serializeAnnotation(),
-            JSON.stringify(annotation.serializeAnnotation()),
-          );
           // emit('onSubmitAnnotation', annotation.toJSON());
         },
       });
-      const parseLabelMeta = (str) => {
-        const meta = {};
-        console.log(str)
-        if (str) {
-          str.split(',').forEach((pair) => {
-            console.log(pair)
-            const [k, v] = pair.split(':');
-            meta[k] = v;
-          });
-        }
-        return meta;
-      };
+
+      // 模拟服务端接口：按 label id 返回工具名；返回 null / "" 表示该标签不指定工具
+      // 实际接入时替换为真实请求，例如：
+      // return fetch(`/api/label-tool?id=${labelId}`).then((r) => r.json()).then((d) => d.tool);
+      function fetchLabelToolFromServer(labelId) {
+        const mockApi = {
+          "2113472310019198978": "", // 人脸
+          "2113472612478849026": "KeyPointTool", // 鼻子
+          "2113472924316962818": "EllipseTool", // 嘴巴
+          "2113473130978709505": "PolygonTool", // 耳朵
+          "2115722731852894209": "Rectangle3PointTool", // 头
+          "2127604490159427586": "KeyPointTool", // 关键点
+        };
+
+        // 模拟网络延迟 1 秒，方便观察异步切换工具的表现
+        return new Promise((resolve) => {
+          setTimeout(() => resolve(mockApi[labelId] || null), 1000);
+        });
+      }
+
       ls.on("storageInitialized", (store) => {
         ls.on("selectAnnotation", (next) => {
           if (next.type === "annotation") {
             store.setHistory(annotationHistory);
           }
         });
-        ls.on("updateAnnotation", (_, annotation) => {
-          console.log(
-            annotation.serializeAnnotation(),
-            JSON.stringify(annotation.serializeAnnotation()),
-          );
-        });
-        ls.on("regionFinishedDrawing", (region, list) => {
-          console.log("finish drawing", { region, list });
-        });
       });
-      ls.on("choiceSelected", (choice, isSelected) => {
-        console.log("Choice 勾选:", choice._value, "选中:", isSelected, choice);
-        console.log("Choice 信息:", {
-          id: choice.id,
-          value: choice._value,
-          alias: choice.alias,
-          selected: choice.sel,
-          resultValue: choice.resultValue,
-          meta: choice.meta,
-        });
-      });
-      ls.on("entityCreate", (region) => {
-        const labels = region.labeling?.selectedLabels;
-        console.log(labels)
-        if (labels) {
-          labels.forEach((label) => {
-            console.log("标签值:", label.value);
-            console.log("标签ID:", label.id);
-            console.log("快捷键:", label.hotkey);
-            if (label.meta) {
-              console.log("元信息:", label.meta);
-            }
-          });
-        } else {
-          setTimeout(() => {
-            const labels = region.labeling?.selectedLabels;
-            if (labels) {
-              labels.forEach((label) => {
-                console.log("标签值:", label.value);
-                console.log("标签ID:", label.id);
-                if (label.meta) {
-                  console.log("元信息:", label.meta);
-                }
-              });
-            }
-            console.log(labels);
-          });
-        }
-      });
-      ls.on("entityDelete", (region) => {
-        const labels = region.labeling?.selectedLabels;
-        if (labels) {
-          labels.forEach((label) => {
-            console.log("删除标签值:", label.value);
-            console.log("删除标签ID:", label.id);
-            console.log("快捷键:", label.hotkey);
-            if (label.meta) {
-              console.log("元信息:", label.meta);
-            }
-          });
-        }
-      });
-      ls.on("regionClicked", (region) => {
-        console.log(region)
-        const labels = region.labeling?.selectedLabels;
-        if (labels) {
-          labels.forEach((label) => {
-            if (label.meta) {
-              console.log("元信息:", label.meta);
-            }
-          });
-        }
-      });
-      ls.on("regionLabelChanged", (region) => {
-        const labels = region.labeling?.selectedLabels;
-        console.log(labels)
-        if (labels) {
-          labels.forEach((label) => {
-            if (label.meta) {
-              console.log("元信息:", label.meta);
-            }
-          });
-        }
-      });
-      ls.on("labelClick", (label, selected) => {
-        // label 现在是包含所有字段的普通对象
-        console.log("完整标签信息:", label.selected, 1111);
-        // label 包含: value, id, meta, alias, background, hotkey, hint, type, size, granularity 等
+      // 点击标签时才去获取该标签对应的工具（异步），拿到后切换工具
+      ls.on("labelClick", async (label, selected) => {
+        // 只有「选中」标签时才切换工具，取消选中不处理
+        if (!selected) return;
 
-        // 从 meta 中自动提取工具名，无需手动维护 toolMap
-        const toolMatch = String(label.meta || "").match(/tool:(\w+)/);
-        const toolName = toolMatch ? toolMatch[1] : null;
+        // 从 meta 中取业务 label id（也可直接用 label.id）
+        const businessId = (String(label?.meta || "").match(/id:(\d+)/) || [])[1];
+        // 异步获取该标签应该使用的工具
+        const toolName = await fetchLabelToolFromServer(businessId);
+
+        // 接口返回了工具就切换到该工具；返回空则展示全部工具并选中第一个
         if (toolName) {
           ls.singleTool(toolName);
-        } else {
+        }else{
           ls.allTool();
         }
       });

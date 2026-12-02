@@ -235,45 +235,6 @@ const Model = types
 
       if (sameObjectSelectedRegions.length > 0 && applicableRegions.length === 0) return;
 
-      // 切换标签（选中）时统一处理工具选择
-      if (!self.selected) {
-        const manager = ToolsManager.getInstance({ name: self.parent.toname });
-        const parentTools = self.parent?.tools || {};
-
-        let toolsLookup = parentTools;
-
-        if (Object.keys(toolsLookup).length === 0) {
-          toolsLookup = {};
-          manager.allTools().forEach((t) => {
-            if (t.group === "segmentation" && !t.dynamic) {
-              toolsLookup[t.toolName] = t;
-            }
-          });
-        }
-
-        // 标签指定了 tool:xxx → 只显示并选中该工具；未指定 → 展示全部工具并选中第一个
-        const toolFromMeta = String(self.meta || "").match(/tool:(\w+)/);
-        const preferredTool = toolFromMeta ? toolsLookup[toolFromMeta[1]] : null;
-        const selectedTool = manager.findSelectedTool();
-
-        if (preferredTool) {
-          manager.showAllSegmentation = false;
-
-          if (selectedTool !== preferredTool) {
-            // selectTool 内部会先 unselectAll，保证同一时刻只有一个工具被选中
-            manager.selectTool(preferredTool, true);
-          }
-        } else {
-          const firstTool = Object.values(toolsLookup)[0];
-
-          manager.showAllSegmentation = true;
-
-          if (firstTool && selectedTool !== firstTool) {
-            manager.selectTool(firstTool, true);
-          }
-        }
-      }
-
       if (self.isEmpty) {
         const selected = self.selected;
 
@@ -334,6 +295,13 @@ const Model = types
      */
     setSelected(value) {
       self.selected = value;
+
+      // 同步「是否有标签被选中」到工具管理器：全部取消选中时工具栏不展示任何工具
+      if (self.parent?.type === "labels" && self.parent.toname) {
+        const manager = ToolsManager.getInstance({ name: self.parent.toname });
+
+        if (manager) manager.labelSelected = self.parent.selectedLabels.length > 0;
+      }
     },
 
     onHotKey() {

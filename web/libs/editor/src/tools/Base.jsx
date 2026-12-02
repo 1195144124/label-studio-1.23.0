@@ -44,30 +44,18 @@ const BaseTool = types
         const showtoolbar = self.control?.showtoolbar;
         const ctrlType = self.control?.type;
 
+        // 取消选中标签后不展示任何标注工具
+        if (self.group === "segmentation" && self.manager?.labelSelected === false) return null;
+
         let shouldShow;
         if (selected) {
           shouldShow = true;
         } else if (showtoolbar === true) {
           shouldShow = true;
         } else if (showtoolbar === false) {
-          shouldShow = self.group === "segmentation" && (
-            self.manager?.showAllSegmentation ||
-            (() => {
-              try {
-                const activeStates = self.obj?.activeStates?.() || [];
-                const toolName = self.toolName;
-                return activeStates.some((control) => {
-                  const labels = control.selectedLabels || [];
-                  return labels.some((label) => {
-                    const meta = String(label.meta || "");
-                    return meta.includes(`tool:${toolName}`);
-                  });
-                });
-              } catch (e) {
-                return false;
-              }
-            })()
-          );
+          // 工具归属由数据层解析：命中的工具通过上面的 selected 分支展示，
+          // 标签未指定工具时由 showAllSegmentation 展示全部工具
+          shouldShow = self.group === "segmentation" && Boolean(self.manager?.showAllSegmentation);
         } else {
           shouldShow = !(ctrlType === "label" || ctrlType === "labels" || ctrlType?.endsWith?.("labels"));
         }
