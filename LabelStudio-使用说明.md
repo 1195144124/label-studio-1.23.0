@@ -57,11 +57,64 @@ topbar:prevnext, topbar:task-counter
 interfaces: ["panel", "controls", "submit"],  // 只保留侧栏标注区 + 提交按钮
 ```
 
+#### 回显已有标注（`task.annotations`）
+
+把假数据/后端数据直接塞进 `task.annotations[].result` 即可回显，`result` 里每项要带上 `type`、`from_name`（= 控件 `name`）、`to_name`、`original_width/original_height` 和对应形状的 `value`：
+
+```js
+task: {
+  data: { ocr: "./public/images/astro-visuals.jpg" },
+  annotations: [
+    {
+      id: 1,
+      result: [
+        // 矩形（RectangleLabels）
+        {
+          id: "fake-rect-1", from_name: "label", to_name: "image", type: "rectanglelabels",
+          original_width: 800, original_height: 600,
+          value: { x: 8, y: 10, width: 20, height: 22, rotation: 0, rectanglelabels: ["家具"] },
+        },
+        // 多边形
+        {
+          id: "fake-poly-1", from_name: "poly", to_name: "image", type: "polygon",
+          original_width: 800, original_height: 600,
+          value: { points: [[55, 15], [68, 18], [65, 32], [54, 28]], polygonlabels: [] },
+        },
+        // 椭圆
+        {
+          id: "fake-ellipse-1", from_name: "ellipse", to_name: "image", type: "ellipse",
+          original_width: 800, original_height: 600,
+          value: { x: 80, y: 25, radiusX: 8, radiusY: 6, rotation: 0, ellipselabels: [] },
+        },
+        // 关键点
+        {
+          id: "fake-kp-1", from_name: "kp", to_name: "image", type: "keypoint",
+          original_width: 800, original_height: 600,
+          value: { x: 30, y: 70, width: 1, keypointlabels: [] },
+        },
+      ],
+    },
+  ],
+},
+onLabelStudioLoad: (LS) => {
+  // 已有回显标注时直接复用，别再新建空白标注，否则默认选中的是新空白标注
+  const existing = LS.annotationStore.annotations[0];
+  if (existing) return LS.annotationStore.selectAnnotation(existing.id);
+
+  const c = LS.annotationStore.addAnnotation({ userGenerate: true });
+  LS.annotationStore.selectAnnotation(c.id);
+},
+```
+
+- 坐标都是百分比（0–100）；`type` 与 `<Rectangle>/<Polygon>/<Ellipse>/<KeyPoint>` 的区域模型一一对应。
+- 只读场景（`readonly: true`）下这些回显区域可以选中查看，但 Delete 键删不掉，符合预期。
+
 ### 2.2 界面与行为开关
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `readOnlyFields` | boolean | `false` | 只读模式：区域属性（X/Y/W/H/角度）锁定，标签不可再切换，新建区域也按只读处理。<span style="color:#e02020"><strong>（本仓库改造）</strong></span> |
+| `readOnlyFields` | boolean | `false` | 只锁定详情面板里的区域属性（X/Y/W/H/角度），不影响绘制。<span style="color:#e02020"><strong>（本仓库改造）</strong></span> |
+| `readonly` | boolean | `false` | 标注只读：新建与已加载的标注全部 `readonly`，区域不可绘制/移动/编辑/删除，标注工具进入只读状态（工具图标仍在，但拖拽无效）。<span style="color:#e02020"><strong>（本仓库改造）</strong></span>实现见 `AppStore.readonly` 字段 + `AnnotationStore.addAnnotation()` 中 `options.readonly ?? self.store.readonly` |
 | `disableRelations` | boolean | `false` | 关闭关系功能，隐藏关系面板与「创建关系」按钮。<span style="color:#e02020"><strong>（本仓库改造）</strong></span> |
 | `hideTools` | string[] | `[]` | 隐藏工具栏工具，可选 `"move"`、`"zoom"`、`"rotate"`、`"brightness"`、`"contrast"`。<span style="color:#e02020"><strong>（本仓库改造）</strong></span>实现于各工具 `viewClass` 中判断 `root.hideTools` 命中则返回 `null` |
 | `settings` | object | `{}` | 细分设置，见下表 |
@@ -146,21 +199,18 @@ new LabelStudio("label-studio", {
 | `KeyPointTool` | `<KeyPoint>` 关键点 |
 | `BrushTool` | `<BrushLabels>` 画笔 |
 
-> **<span style="color:#e02020">（本仓库改造）</span>默认行为内置在 `Label.jsx`**：点击标签（选中）时自动选中第一个分割工具、不展示全部工具；页面可在 `labelClick` 里异步请求后用 `ls.singleTool(工具名)` 覆盖成该标签对应的工具，返回空则保持第一个工具。
+> **<span style="color:#e02020">（本仓库改造）</span>内核行为**：点击标签时内核不再抢选任何工具（避免「先显示一个工具、再跳到目标工具」的闪变）；工具完全由页面在 `labelClick` 里异步请求后决定：命中走 `ls.singleTool(工具名)`，返回空走 `ls.allTool()`（展示全部并选中第一个）。取消选中全部标签时，`Label.setSelected()` 会把 `manager.labelSelected` 置 false 并 `unselectAll()`，工具栏一个工具都不展示。
 >
-> 对应改动：`Base.jsx` 的工具显隐不再读标签 `meta`，改为「已选中的工具显示 + `showAllSegmentation` 时全部显示」；`Manager.addTool()` 在没有任何选中工具时默认选中第一个分割工具（所有控件 `showToolbar="false"` 时也能有默认工具）；`Label.jsx` 在标签被选中时选中第一个分割工具；`selectTool()` 保证同一时刻只有一个工具被选中。
+> 对应改动：`Base.jsx` 的工具显隐不再读标签 `meta`，改为「已选中的工具显示 + `showAllSegmentation` 时全部显示 + 无选中标签时全部隐藏」；`Manager.addTool()` 在没有任何选中工具时默认选中第一个分割工具（所有控件 `showToolbar="false"` 时也能有默认工具）；`Label.jsx` 只同步标签选中态与清空工具，不再预选工具；`selectTool()` 保证同一时刻只有一个工具被选中。
 >
 > ```js
-> let seq = 0;
->
 > ls.on("labelClick", async (label, selected) => {
 >   if (!selected) return;                       // 只在选中标签时处理
->   const current = ++seq;
 >   const id = String(label.meta || "").match(/id:(\d+)/)?.[1];
 >   const tool = await fetch(`/api/label-tool?id=${id}`).then((r) => r.json()).then((d) => d.tool);
 >
->   if (current !== seq) return;                 // 期间切了别的标签，丢弃过期结果
->   if (tool) ls.singleTool(tool);               // 接口返回工具则覆盖默认的第一个工具
+>   if (tool) ls.singleTool(tool);               // 接口返回工具则切换成该工具
+>   else ls.allTool();                           // 返回空则展示全部工具并选中第一个
 > });
 > ```
 
@@ -192,7 +242,7 @@ new LabelStudio("label-studio", {
 | --- | --- | --- |
 | `<Rectangle>` | `strokeWidth`、`showToolbar` | 矩形，供 `RectangleTool` / `Rectangle3PointTool` 使用 |
 | `<Polygon>` | `strokeWidth`、`showToolbar` | 多边形，供 `PolygonTool` 使用 |
-| `<Ellipse>` | `strokeWidth`、`showToolbar` | 椭圆 |
+| `<Ellipse>` | `strokeWidth`、`showToolbar` | 椭圆，供 `EllipseTool` 使用。<span style="color:#e02020"><strong>（本仓库改造）</strong></span>`showToolbar` 属性为本仓库新增 |
 | `<KeyPoint>` | `strokeWidth`、`showToolbar`、`snap` | 关键点，供 `KeyPointTool` 使用。<span style="color:#e02020"><strong>（本仓库改造）</strong></span>`showToolbar` 属性与 `KeyPointTool` 均为本仓库新增 |
 | `<BrushLabels>` | — | 画笔/掩码 |
 | `<Image>` | `value`（如 `$image`）、`zoom` | 图片对象 |
@@ -207,9 +257,10 @@ new LabelStudio("label-studio", {
 
 工具栏显隐规则：
 
-- 初始加载或全部取消选中标签 → **一个标注工具都不展示**（`Manager.labelSelected = false`，`Base.jsx` 对该对象的工具直接返回 null）
+- 初始加载或全部取消选中标签 → **一个标注工具都不展示**（`Label.setSelected()` 同步 `Manager.labelSelected = false`，同时 `showAllSegmentation = false` 并 `unselectAll()` 清空工具选中态；`Base.jsx` 对该对象的工具直接返回 null）
 - 选中/切换标签 → 由 `labelClick` 里异步获取结果后切换：命中工具走 `singleTool()`，返回空走 `allTool()`（展示全部并选中第一个）；内核不再在点击瞬间抢选第一个工具，避免「先显示一个工具、再跳到目标工具」的闪变
 - `ls.allTool()` → 展示全部工具并选中第一个；`ls.singleTool(工具名)` → 只展示并选中该工具
+- 只读模式（`readonly: true`）→ 工具图标仍会因 `singleTool()` 显示，但 `annotation.isReadOnly()` 让绘制/编辑/删除全部失效
 
 ---
 
@@ -261,6 +312,28 @@ ls.on("entityCreate", (region) => {
 });
 ```
 
+点击区域（`regionClicked`）取 `meta`：事件参数是区域模型（Area），而 `meta` 挂在 `Label` 上，需要经 `region.labeling.selectedLabels` 反查：
+
+```js
+ls.on("regionClicked", (region) => {
+  // region.type: rectangleregion / polygonregion / ellipseregion / keypointregion
+  const labels = region.labeling?.selectedLabels ?? []; // Label 模型数组
+
+  labels.forEach((label) => {
+    console.log("标签值:", label.value);
+    console.log("meta:", label.meta); // "id:2095471647700369409,tagSetId:...,name:家具,color:#33d481"
+  });
+
+  const businessId = (String(labels[0]?.meta || "").match(/id:(\d+)/) || [])[1];
+  console.log("业务 id:", businessId);
+});
+```
+
+> - `regionClicked` 在画布区域点击和侧栏大纲区域项点击时都会触发；双击在 Konva 区域上走 `onDoubleClickRegion`，不会触发该事件。
+> - 未登记在 `External.js` 里的回调只能写成 `ls.on("regionClicked", fn)`，没有 `onRegionClicked` 构造选项。
+> - 只有「带 Label 子标签」的区域才有 `meta`；单独的 `<Rectangle>/<Polygon>/<Ellipse>/<KeyPoint>` 创建的区域 `selectedLabels` 为空。
+> - `region.toJSON()` 只包含标签字符串数组，不含 `meta`。
+
 ---
 
 ## 5. 实例方法 / 属性
@@ -300,6 +373,7 @@ localStorage.removeItem("panelState");
 
 var ls = new LabelStudio("label-studio", {
   readOnlyFields: true,
+  readonly: false, // 设为 true 则标注只读：不可绘制/编辑/删除，标注工具失效
   hideTools: ["move"],
   disableRelations: true,
   config: `<View>
@@ -323,26 +397,25 @@ var ls = new LabelStudio("label-studio", {
 });
 
 // 点击标签时异步获取该标签对应的工具，再切换工具
-let seq = 0;
-
 ls.on("labelClick", async (label, selected) => {
-  if (!selected) return;
+  if (!selected) return; // 取消选中不处理，内核会自动收起全部工具
 
-  const current = ++seq;
   const id = String(label.meta || "").match(/id:(\d+)/)?.[1];
   const tool = await fetchLabelToolFromServer(id); // 返回工具名或 null
 
-  if (current !== seq) return;
   if (tool) ls.singleTool(tool);
+  else ls.allTool();
 });
 ```
 
 ## 7. 注意事项
 
-1. `readOnlyFields: true` 会锁定区域属性并禁止改标签，仅用于纯查看/校验场景。
-2. `hideTools` 只影响工具栏显示，不影响快捷键与代码调用。
-3. 同一页面多次初始化时建议先 `LabelStudio.destroyAll()`，避免事件与工具管理器残留。
-4. `localStorage.removeItem("panelState")` 用于清掉侧栏布局缓存，改动面板布局后若界面错乱可加上。
-5. 标签 `meta` 是字符串键值对（逗号分隔），本项目的解析约定为 `key:value`，值里不要包含逗号与冒号。
-6. 示例页 `web/libs/editor/public/index.html` 组合了上述本仓库改造：`readOnlyFields` + `hideTools` + `disableRelations` + `labelClick` 中异步取工具后调 `singleTool()`（默认第一个工具由内核 `Label.jsx` 负责），可直接对照参考。
-7. 同一对象字面量里不要重复写 `hideTools`（index.html 中曾出现两处），后者会覆盖前者。
+1. `readOnlyFields: true` 只锁定详情面板的区域属性（X/Y/W/H/角度），**不影响绘制**；要让标注工具整体进入只读状态请用 `readonly: true`。
+2. `readonly: true` 会作用于所有标注（含 `task.annotations` 回显的标注与用户新建的标注），区域可选中查看、可点 Delete 但删不掉。
+3. `hideTools` 只影响工具栏显示，不影响快捷键与代码调用。
+4. 同一页面多次初始化时建议先 `LabelStudio.destroyAll()`，避免事件与工具管理器残留。
+5. `localStorage.removeItem("panelState")` 用于清掉侧栏布局缓存，改动面板布局后若界面错乱可加上。
+6. 标签 `meta` 是字符串键值对（逗号分隔），本项目的解析约定为 `key:value`，值里不要包含逗号与冒号。
+7. 示例页 `web/libs/editor/public/index.html` 组合了上述本仓库改造：`readOnlyFields` + `readonly` + `hideTools` + `disableRelations` + `task.annotations` 回显 + `labelClick` 中异步取工具后调 `singleTool()/allTool()`，可直接对照参考。
+8. 同一对象字面量里不要重复写 `hideTools`（index.html 中曾出现两处），后者会覆盖前者。
+9. 回显数据里的 `from_name` 必须和 config 中控件的 `name` 完全一致，`type` 要和区域标签对应（`rectanglelabels` / `polygon` / `ellipse` / `keypoint`），否则区域不显示。

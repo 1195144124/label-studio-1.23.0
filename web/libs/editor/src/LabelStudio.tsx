@@ -48,6 +48,8 @@ type LSFOptions = Record<string, any> & {
     reactVersion?: "v18" | "v17";
   };
   readOnlyFields?: boolean;
+  /** 标注只读模式：所有标注不可编辑、标注工具无法使用 */
+  readonly?: boolean;
   /** 禁用关系功能，隐藏关系面板和创建关系按钮 */
   disableRelations?: boolean;
   /** 隐藏工具栏中的指定工具，可选值: "move", "zoom", "rotate", "brightness", "contrast" */

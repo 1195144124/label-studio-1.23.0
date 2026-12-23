@@ -304,22 +304,22 @@
       localStorage.removeItem('panelState');
       var ls = new LabelStudio("label-studio", {
         readOnlyFields: true, //xywh 角度只读
+        // 标注只读：所有标注不可绘制、不可编辑，标注工具进入只读状态（改为 false 恢复可标注）
+        readonly: true,
         // hideTools: ["move", "zoom", "rotate", "brightness", "contrast"] → 隐藏工具栏指定工具
         hideTools: ["move"],
         config: `<View>
-  <Labels name="label" toName="image" strokeWidth="3" >
-    <Label value="人脸" background="#1373fb" rounded meta="id:2113472310019198978,tagSetId:2113473291662495745,name:人脸,color:#1373fb"/>
-    <Label value="鼻子" background="#ef172d" rounded meta="id:2113472612478849026,tagSetId:2113473291662495745,name:鼻子,color:#ef172d"/>
-    <Label value="嘴巴" background="#10eff6" rounded meta="id:2113472924316962818,tagSetId:2113473291662495745,name:嘴巴,color:#10eff6"/>
-    <Label value="耳朵" background="#f40ad8" rounded meta="id:2113473130978709505,tagSetId:2113473291662495745,name:耳朵,color:#f40ad8"/>
-    <Label value="头" background="#6e3232" rounded meta="id:2115722731852894209,tagSetId:2127604644530786305,name:头,color:#6e3232"/>
-    <Label value="关键点" background="#d33d3d" rounded meta="id:2127604490159427586,tagSetId:2127604644530786305,name:关键点,color:#d33d3d"/>
-  </Labels>
-  <KeyPoint name="kp-1" toName="image" strokeWidth="5" showToolbar="false"/>
-  <Rectangle name="bbox" toName="image" strokeWidth="3" showToolbar="false"/>
-  <Ellipse name="ellipse" toName="image" strokeWidth="3" showToolbar="false"/>
+  <RectangleLabels name="label" toName="image" strokeWidth="3" readOnly="true" showToolbar="false">
+    <Label rounded value="家具" background="#33d481" meta="id:2095471647700369409,tagSetId:2109476407298187265,name:家具,color:#33d481"/>
+    <Label rounded value="公交车" background="#18964f" meta="id:2098344977091764226,tagSetId:2109476407298187265,name:公交车,color:#18964f"/>
+    <Label rounded value="人" background="#32d4a3" meta="id:2099738090566410242,tagSetId:2109476407298187265,name:人,color:#32d4a3"/>
+    <Label rounded value="OCR识别" background="#934343" meta="id:2109476223382048770,tagSetId:2109476407298187265,name:OCR识别,color:#934343"/>
+  </RectangleLabels>
   <Polygon name="poly" toName="image" strokeWidth="3" showToolbar="false"/>
-  <Image name="image" value="$image" zoom="true"/>
+  <Ellipse name="ellipse" toName="image" strokeWidth="3" showToolbar="false"/>
+  <KeyPoint name="kp" toName="image" strokeWidth="5" showToolbar="false"/>
+  <Image name="image" value="$ocr"/>
+  <TextArea name="transcription" toName="image" editable="true" perRegion="true" maxSubmissions="1" rows="5" placeholder="请输入文本" displayMode="region-list"/>
 </View>`,
         interfaces: [
           'panel',
@@ -332,12 +332,75 @@
         ],
          hideTools: ["move"],  // 可选值: "move", "zoom", "rotate", "brightness", "contrast"   
         disableRelations: true,
+        // 隐藏区域上的标签名：showLabels 属于 settings，不能写在顶层
         task: {
           data: {
-            "image": "./public/images/astro-visuals.jpg"
-          }
+            // 模板中 <Image value="$ocr"/> 需要读取 ocr 字段，否则图片不显示
+            "ocr": "./public/images/astro-visuals.jpg"
+          },
+          // 回显用的假标注数据：一条标注里放矩形、多边形、椭圆、关键点各一个
+          annotations: [
+            {
+              id: 1,
+              result: [
+                {
+                  id: "fake-rect-1",
+                  from_name: "label",
+                  to_name: "image",
+                  type: "rectanglelabels",
+                  original_width: 800,
+                  original_height: 600,
+                  value: { x: 8, y: 10, width: 20, height: 22, rotation: 0, rectanglelabels: ["家具"] },
+                },
+                {
+                  id: "fake-rect-2",
+                  from_name: "label",
+                  to_name: "image",
+                  type: "rectanglelabels",
+                  original_width: 800,
+                  original_height: 600,
+                  value: { x: 32, y: 12, width: 18, height: 16, rotation: 0, rectanglelabels: ["公交车"] },
+                },
+                {
+                  id: "fake-poly-1",
+                  from_name: "poly",
+                  to_name: "image",
+                  type: "polygon",
+                  original_width: 800,
+                  original_height: 600,
+                  value: { points: [[55, 15], [68, 18], [65, 32], [54, 28]], polygonlabels: [] },
+                },
+                {
+                  id: "fake-ellipse-1",
+                  from_name: "ellipse",
+                  to_name: "image",
+                  type: "ellipse",
+                  original_width: 800,
+                  original_height: 600,
+                  value: { x: 80, y: 25, radiusX: 8, radiusY: 6, rotation: 0, ellipselabels: [] },
+                },
+                {
+                  id: "fake-kp-1",
+                  from_name: "kp",
+                  to_name: "image",
+                  type: "keypoint",
+                  original_width: 800,
+                  original_height: 600,
+                  value: { x: 30, y: 70, width: 1, keypointlabels: [] },
+                },
+              ],
+            },
+          ],
         },
         onLabelStudioLoad: (LS) => {
+          // 已有回显标注时直接使用，不再新建空白标注
+          const existing = LS.annotationStore.annotations[0];
+
+          if (existing) {
+            LS.annotationStore.selectAnnotation(existing.id);
+            return;
+          }
+
           var c = LS.annotationStore.addAnnotation({
             userGenerate: true,
           });
@@ -353,12 +416,10 @@
       // return fetch(`/api/label-tool?id=${labelId}`).then((r) => r.json()).then((d) => d.tool);
       function fetchLabelToolFromServer(labelId) {
         const mockApi = {
-          "2113472310019198978": "", // 人脸
-          "2113472612478849026": "KeyPointTool", // 鼻子
-          "2113472924316962818": "EllipseTool", // 嘴巴
-          "2113473130978709505": "PolygonTool", // 耳朵
-          "2115722731852894209": "Rectangle3PointTool", // 头
-          "2127604490159427586": "KeyPointTool", // 关键点
+          "2095471647700369409": "PolygonTool", // 家具
+          "2098344977091764226": "EllipseTool", // 公交车
+          "2099738090566410242": "KeyPointTool", // 人
+          "2109476223382048770": "RectangleTool", // OCR识别
         };
 
         // 模拟网络延迟 1 秒，方便观察异步切换工具的表现

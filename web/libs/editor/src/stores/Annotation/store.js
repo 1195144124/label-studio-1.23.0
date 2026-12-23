@@ -418,6 +418,9 @@ const AnnotationStoreModel = types
     function addAnnotation(options = {}) {
       options.type = "annotation";
 
+      // 全局只读模式：未显式指定 readonly 时，新建/加载的标注默认只读
+      if (options.readonly === undefined) options.readonly = self.store.readonly === true;
+
       const item = createItem(options);
 
       if (item.userGenerate) {

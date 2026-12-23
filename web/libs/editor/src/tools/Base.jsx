@@ -44,8 +44,16 @@ const BaseTool = types
         const showtoolbar = self.control?.showtoolbar;
         const ctrlType = self.control?.type;
 
-        // 取消选中标签后不展示任何标注工具
-        if (self.group === "segmentation" && self.manager?.labelSelected === false) return null;
+        // 取消选中标签后不展示任何标注工具（显式 showToolbar="true"、
+        // 已选中的工具、以及 allTool() 展示全部工具时除外）
+        if (
+          self.group === "segmentation" &&
+          self.manager?.labelSelected === false &&
+          !self.selected &&
+          !self.manager?.showAllSegmentation &&
+          showtoolbar !== true
+        )
+          return null;
 
         let shouldShow;
         if (selected) {

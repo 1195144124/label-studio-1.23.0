@@ -297,10 +297,23 @@ const Model = types
       self.selected = value;
 
       // 同步「是否有标签被选中」到工具管理器：全部取消选中时工具栏不展示任何工具
-      if (self.parent?.type === "labels" && self.parent.toname) {
-        const manager = ToolsManager.getInstance({ name: self.parent.toname });
+      const control = self.parent;
+      const isLabelsControl = control?.type === "labels" || control?.type?.endsWith?.("labels");
 
-        if (manager) manager.labelSelected = self.parent.selectedLabels.length > 0;
+      if (isLabelsControl && control.toname) {
+        const manager = ToolsManager.getInstance({ name: control.toname });
+
+        if (manager) {
+          const hasSelected = control.selectedLabels.length > 0;
+
+          manager.labelSelected = hasSelected;
+
+          // 取消选中所有标签后，清空工具的选中态并收起全部标注工具
+          if (!hasSelected) {
+            manager.showAllSegmentation = false;
+            manager.unselectAll();
+          }
+        }
       }
     },
 

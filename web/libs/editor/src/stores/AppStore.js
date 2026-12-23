@@ -151,6 +151,13 @@ export default types
     readOnlyFields: types.optional(types.boolean, false),
 
     /**
+     * 标注只读模式
+     * When true, all annotations are created as readonly:
+     * regions cannot be drawn/moved/edited and annotation tools cannot be used
+     */
+    readonly: types.optional(types.boolean, false),
+
+    /**
      * Disable relations functionality (hide relations panel and create relation button)
      */
     disableRelations: types.optional(types.boolean, false),
