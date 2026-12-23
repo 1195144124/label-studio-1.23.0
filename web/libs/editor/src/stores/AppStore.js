@@ -158,6 +158,13 @@ export default types
     readonly: types.optional(types.boolean, false),
 
     /**
+     * 取消选中标签后是否收起全部标注工具
+     * When true, unselecting all labels hides every annotation tool;
+     * when false (default) tools keep their current selection
+     */
+    hideToolsOnLabelDeselect: types.optional(types.boolean, false),
+
+    /**
      * Disable relations functionality (hide relations panel and create relation button)
      */
     disableRelations: types.optional(types.boolean, false),

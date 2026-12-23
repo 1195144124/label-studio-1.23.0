@@ -92,6 +92,7 @@ const TagAttrs = types.model({
   opacity: types.optional(customTypes.range(), "0.6"),
   blurradius: types.optional(types.string, "5"),
   defaultthreshold: types.optional(types.string, "15"),
+  showtoolbar: types.optional(types.boolean, true),
 });
 
 const Model = types

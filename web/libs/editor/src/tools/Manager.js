@@ -113,9 +113,11 @@ class ToolsManager {
     }
 
     if (!this.hasSelected) {
-      // 没有默认工具时（例如所有控件都设置了 showToolbar="false"），默认选中第一个分割工具
+      // 兜底选中第一个分割工具；显式 showToolbar="false" 的控件（动态工具模式）不参与兜底，
+      // 保证这类页面初始不显示任何工具，等点击标签后再由 singleTool()/allTool() 展示
       const fallbackTool =
-        this._default_tool || Object.values(this.tools).find((t) => t.group === "segmentation");
+        this._default_tool ||
+        Object.values(this.tools).find((t) => t.group === "segmentation" && t.control?.showtoolbar !== false);
 
       if (fallbackTool) this.selectTool(fallbackTool, true, true);
     }

@@ -1,5 +1,5 @@
 import { observer } from "mobx-react";
-import { cast, types } from "mobx-state-tree";
+import { cast, getRoot, types } from "mobx-state-tree";
 
 import { defaultStyle } from "../../../core/Constants";
 import { customTypes } from "../../../core/CustomTypes";
@@ -115,8 +115,8 @@ const Model = LabelMixin.views((self) => ({
   },
 })).actions((self) => ({
   afterCreate() {
-    // 初始状态没有任何标签被选中，工具栏不展示标注工具
-    if (self.toname) {
+    // 开启 hideToolsOnLabelDeselect 时，初始状态没有任何标签被选中，工具栏不展示标注工具
+    if (self.toname && getRoot(self)?.hideToolsOnLabelDeselect) {
       const manager = ToolsManager.getInstance({ name: self.toname });
 
       if (manager) manager.labelSelected = false;

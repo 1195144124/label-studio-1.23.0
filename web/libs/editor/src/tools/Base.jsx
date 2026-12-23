@@ -44,6 +44,9 @@ const BaseTool = types
         const showtoolbar = self.control?.showtoolbar;
         const ctrlType = self.control?.type;
 
+        // 只读标注（readonly: true）下不展示任何标注工具，只保留平移/缩放等导航工具
+        if (self.group === "segmentation" && self.manager?.root?.annotationStore?.selected?.isReadOnly?.()) return null;
+
         // 取消选中标签后不展示任何标注工具（显式 showToolbar="true"、
         // 已选中的工具、以及 allTool() 展示全部工具时除外）
         if (

@@ -22,6 +22,8 @@ const _Tool = types
   .model("LiveWireTool", {})
   .views((self) => ({
     get viewClass() {
+      // 动态工具模式：控件显式 showToolbar="false" 时，未选中且非 allTool() 就不展示
+      if (self.control?.showtoolbar === false && !self.selected && !self.manager?.showAllSegmentation) return null;
       return () => <ToolView item={self} />;
     },
   }))

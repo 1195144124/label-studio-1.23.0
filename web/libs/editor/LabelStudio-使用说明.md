@@ -114,7 +114,8 @@ onLabelStudioLoad: (LS) => {
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `readOnlyFields` | boolean | `false` | 只锁定详情面板里的区域属性（X/Y/W/H/角度），不影响绘制。<span style="color:#e02020"><strong>（本仓库改造）</strong></span> |
-| `readonly` | boolean | `false` | 标注只读：新建与已加载的标注全部 `readonly`，区域不可绘制/移动/编辑/删除，标注工具进入只读状态（工具图标仍在，但拖拽无效）。<span style="color:#e02020"><strong>（本仓库改造）</strong></span>实现见 `AppStore.readonly` 字段 + `AnnotationStore.addAnnotation()` 中 `options.readonly ?? self.store.readonly` |
+| `readonly` | boolean | `false` | 标注只读：新建与已加载的标注全部 `readonly`，区域不可绘制/移动/编辑/删除，标注工具不再展示。<span style="color:#e02020"><strong>（本仓库改造）</strong></span>实现见 `AppStore.readonly` 字段 + `AnnotationStore.addAnnotation()` 中 `options.readonly ?? self.store.readonly` |
+| `hideToolsOnLabelDeselect` | boolean | `false` | 取消选中标签时是否收起全部标注工具（`singleTool()` 选中的工具也会被清空）。默认 `false`：再次点击标签取消选中后，工具保持当前选中，可继续标注。<span style="color:#e02020"><strong>（本仓库改造）</strong></span>实现见 `AppStore.hideToolsOnLabelDeselect` + `Label.setSelected()` / `Labels.afterCreate()` |
 | `disableRelations` | boolean | `false` | 关闭关系功能，隐藏关系面板与「创建关系」按钮。<span style="color:#e02020"><strong>（本仓库改造）</strong></span> |
 | `hideTools` | string[] | `[]` | 隐藏工具栏工具，可选 `"move"`、`"zoom"`、`"rotate"`、`"brightness"`、`"contrast"`。<span style="color:#e02020"><strong>（本仓库改造）</strong></span>实现于各工具 `viewClass` 中判断 `root.hideTools` 命中则返回 `null` |
 | `settings` | object | `{}` | 细分设置，见下表 |
@@ -257,10 +258,10 @@ new LabelStudio("label-studio", {
 
 工具栏显隐规则：
 
-- 初始加载或全部取消选中标签 → **一个标注工具都不展示**（`Label.setSelected()` 同步 `Manager.labelSelected = false`，同时 `showAllSegmentation = false` 并 `unselectAll()` 清空工具选中态；`Base.jsx` 对该对象的工具直接返回 null）
+- 初始加载或全部取消选中标签（仅 `hideToolsOnLabelDeselect: true` 时）→ **一个标注工具都不展示**（`Label.setSelected()` 同步 `Manager.labelSelected = false`，同时 `showAllSegmentation = false` 并 `unselectAll()` 清空工具选中态；`Base.jsx` 对该对象的工具直接返回 null）
 - 选中/切换标签 → 由 `labelClick` 里异步获取结果后切换：命中工具走 `singleTool()`，返回空走 `allTool()`（展示全部并选中第一个）；内核不再在点击瞬间抢选第一个工具，避免「先显示一个工具、再跳到目标工具」的闪变
 - `ls.allTool()` → 展示全部工具并选中第一个；`ls.singleTool(工具名)` → 只展示并选中该工具
-- 只读模式（`readonly: true`）→ 工具图标仍会因 `singleTool()` 显示，但 `annotation.isReadOnly()` 让绘制/编辑/删除全部失效
+- 只读模式（`readonly: true`）→ 标注工具全部隐藏（`Base.jsx` 中 `annotation.isReadOnly()` 返回 null），绘制/编辑/删除同时失效
 
 ---
 

@@ -35,6 +35,7 @@ import { ToolManagerMixin } from "../../mixins/ToolManagerMixin";
 const TagAttrs = types.model({
   toname: types.maybeNull(types.string),
   strokewidth: types.optional(types.string, "15"),
+  showtoolbar: types.optional(types.boolean, true),
 });
 
 const Model = types

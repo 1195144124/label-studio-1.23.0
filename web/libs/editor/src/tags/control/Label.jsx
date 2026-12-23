@@ -1,5 +1,5 @@
 import { inject, observer } from "mobx-react";
-import { getEnv, getType, types } from "mobx-state-tree";
+import { getEnv, getRoot, getType, types } from "mobx-state-tree";
 import ColorScheme from "pleasejs";
 
 import { Tooltip } from "@humansignal/ui";
@@ -295,6 +295,9 @@ const Model = types
      */
     setSelected(value) {
       self.selected = value;
+
+      // 仅在开启 hideToolsOnLabelDeselect 时，取消选中标签后收起全部标注工具
+      if (!getRoot(self)?.hideToolsOnLabelDeselect) return;
 
       // 同步「是否有标签被选中」到工具管理器：全部取消选中时工具栏不展示任何工具
       const control = self.parent;

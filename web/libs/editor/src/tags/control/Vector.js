@@ -64,6 +64,7 @@ const TagAttrs = types.model({
   skeleton: types.optional(types.maybeNull(types.boolean), false),
   pointsizeenabled: types.optional(types.maybeNull(types.string), "5"),
   pointsizedisabled: types.optional(types.maybeNull(types.string), "3"),
+  showtoolbar: types.optional(types.boolean, true),
 });
 
 const Validation = types.model({
